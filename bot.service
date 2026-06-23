@@ -1,0 +1,17 @@
+[Unit]
+Description=Free Alpha Bot Trading Service
+After=network.target
+
+[Service]
+# Replace 'ubuntu' with your request username on the VPS
+User=ubuntu
+WorkingDirectory=/home/ubuntu/free_alpha_bot
+ExecStart=/usr/bin/python3 /home/ubuntu/free_alpha_bot/main.py
+Restart=always
+RestartSec=10
+
+# Environment variables (Or load from .env file)
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

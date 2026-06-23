@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Garypto — Dashboard</title>
+<link rel="icon" href="/images/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════
+   GARYPTO — BIKINI BOTTOM DEEP OCEAN THEME 🐌
+═══════════════════════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Exo 2',sans-serif;}
+
+body {
+  background: linear-gradient(180deg,#020c1b 0%,#040f20 15%,#061a2e 40%,#061e36 70%,#020c1b 100%);
+  min-height:100vh; overflow-x:hidden; color:#d0eaf8;
+}
+
+/* Parallax background */
+#bg-parallax {
+  position: fixed;
+  inset: -20% 0;
+  background: url('/images/background.jpg') center center / cover no-repeat;
+  opacity: 0.18;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Glass — NO blur (performance killer) */
+.glass {
+  background: rgba(6,26,60,0.75);
+  border: 1px solid rgba(0,180,216,0.20);
+  box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+}
+
+/* Colors */
+.text-ocean{color:#00b4d8;} .text-up{color:#34d399;} .text-down{color:#fb7185;}
+.text-dim{color:#7090b0;}   .text-bright{color:#d0eaf8;}
+
+/* Layout */
+.container{max-width:1400px;margin:0 auto;padding:12px;}
+.grid-6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;}
+.grid-8{display:grid;grid-template-columns:repeat(8,1fr);gap:10px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.grid-3-2{display:grid;grid-template-columns:3fr 2fr;gap:12px;}
+
+/* Stat cards */
+.stat-card{
+  background:rgba(0,50,100,0.4);
+  border:1px solid rgba(0,180,216,0.15);
+  border-radius:10px; padding:12px 14px; text-align:center;
+}
+.stat-label{color:#7090b0;font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px;}
+.stat-value{font-size:1.3rem;font-weight:800;color:#d0eaf8;}
+
+/* Panels */
+.panel{border-radius:14px;padding:14px;margin-bottom:12px;}
+.panel-title{
+  font-size:0.7rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+  color:#7090b0;margin-bottom:10px;display:flex;align-items:center;gap:8px;
+}
+.panel-title::after{content:'';flex:1;height:1px;background:rgba(0,180,216,0.15);}
+
+/* Chart container — FIXED HEIGHT */
+.chart-container{position:relative;height:260px;width:100%;}
+
+/* Buttons */
+.btn{
+  font-weight:700;border-radius:8px;padding:7px 16px;cursor:pointer;
+  border:none;font-size:0.82rem;letter-spacing:0.4px;transition:filter 0.15s,transform 0.1s;
+}
+.btn:hover{filter:brightness(1.15);transform:translateY(-1px);}
+.btn:active{transform:translateY(0);}
+.btn-green{background:linear-gradient(135deg,#059669,#34d399);color:#fff;}
+.btn-red  {background:linear-gradient(135deg,#be123c,#fb7185);color:#fff;}
+.btn-ocean{background:linear-gradient(135deg,#0369a1,#00b4d8);color:#fff;}
+.btn-ghost{background:transparent;border:1px solid rgba(0,180,216,0.4);color:#00b4d8;}
+.btn-ghost:hover{background:rgba(0,180,216,0.1);}
+.btn-sm{padding:5px 11px;font-size:0.76rem;}
+.btn-block{width:100%;}
+
+/* Read-only mode — hide all interactive controls */
+body.readonly-mode .interactive{display:none !important;}
+#readonly-banner{display:none;background:rgba(251,113,133,0.12);border:1px solid rgba(251,113,133,0.35);border-radius:8px;padding:6px 14px;font-size:0.75rem;color:#fb7185;font-weight:600;}
+
+/* Badges */
+.badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;
+}
+.badge-paper  {background:rgba(0,180,216,0.15);border:1px solid #00b4d8;color:#00b4d8;}
+.badge-live   {background:rgba(239,68,68,0.15); border:1px solid #ef4444;color:#ef4444;}
+.badge-on     {background:rgba(52,211,153,0.15);border:1px solid #34d399;color:#34d399;}
+.badge-off    {background:rgba(100,116,139,0.15);border:1px solid #64748b;color:#64748b;}
+.badge-loading{background:rgba(251,191,36,0.15);border:1px solid #fbbf24;color:#fbbf24;animation:badge-pulse 1.2s ease-in-out infinite;}
+@keyframes badge-pulse{0%,100%{opacity:1;}50%{opacity:0.45;}}
+@keyframes spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+.badge-spin{display:inline-block;animation:spin 1s linear infinite;line-height:1;}
+
+/* Header */
+header{
+  background:rgba(2,12,27,0.95);
+  border-bottom:1px solid rgba(0,180,216,0.18);
+  position:sticky;top:0;z-index:100;
+  padding:10px 16px;
+}
+.header-inner{
+  max-width:1400px;margin:0 auto;
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+}
+
+/* Ticker */
+#ticker{
+  background:rgba(2,12,27,0.9);
+  border-bottom:1px solid rgba(0,180,216,0.12);
+  overflow-x:auto;white-space:nowrap;padding:6px 12px;
+  display:flex;gap:0;scrollbar-width:none;
+}
+#ticker::-webkit-scrollbar{display:none;}
+.tick-item{
+  display:inline-flex;flex-direction:column;align-items:center;
+  padding:3px 12px;border-right:1px solid rgba(0,180,216,0.1);min-width:115px;
+}
+
+/* Thinking terminal */
+.think-log{
+  background:rgba(0,0,0,0.4);border:1px solid rgba(0,180,216,0.12);
+  border-radius:8px;padding:10px;height:260px;overflow-y:auto;
+  font-size:0.76rem;font-family:'Courier New',monospace;line-height:1.65;
+  scrollbar-width:thin;scrollbar-color:#00b4d8 transparent;
+}
+.think-log::-webkit-scrollbar{width:3px;}
+.think-log::-webkit-scrollbar-thumb{background:#00b4d8;}
+.t-vol{color:#fbbf24;} .t-ema{color:#a78bfa;} .t-rsi{color:#34d399;}
+.t-macd{color:#f472b6;} .t-mom{color:#60a5fa;} .t-decide{color:#fff;font-weight:700;}
+.t-signal{color:#34d399;font-weight:800;} .t-dim{color:#7090b0;}
+
+/* Score bar */
+.score-wrap{margin-bottom:10px;}
+.score-row{display:flex;justify-content:space-between;font-size:0.72rem;color:#7090b0;margin-bottom:4px;}
+.score-bg{background:rgba(0,0,0,0.3);border-radius:4px;height:5px;overflow:hidden;}
+.score-fill{height:100%;border-radius:4px;transition:width 0.4s ease,background 0.4s ease;}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:0.8rem;}
+th{color:#7090b0;font-weight:600;text-transform:uppercase;font-size:0.68rem;
+   letter-spacing:0.8px;padding:7px 8px;border-bottom:1px solid rgba(0,180,216,0.1);text-align:left;}
+td{padding:8px;border-bottom:1px solid rgba(0,50,100,0.2);color:#c0d8f0;}
+tr:hover td{background:rgba(0,80,140,0.1);}
+tr:last-child td{border-bottom:none;}
+
+/* Input */
+input[type=number],input[type=text]{
+  background:rgba(0,50,100,0.3);border:1px solid rgba(0,180,216,0.25);
+  border-radius:7px;color:#d0eaf8;padding:6px 10px;font-size:0.82rem;width:100%;outline:none;
+}
+input:focus{border-color:#00b4d8;}
+
+/* Scrollbar global */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-thumb{background:rgba(0,180,216,0.3);border-radius:2px;}
+
+/* Mobile tabs */
+.tab-bar{
+  display:none;position:fixed;bottom:0;left:0;right:0;
+  background:rgba(2,12,27,0.97);border-top:1px solid rgba(0,180,216,0.18);
+  z-index:100;padding:6px 0 env(safe-area-inset-bottom,6px);
+}
+.tab-btn{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:4px;cursor:pointer;color:#7090b0;font-size:0.65rem;font-weight:600;background:none;border:none;
+}
+.tab-btn.active{color:#00b4d8;}
+.tab-btn svg{width:19px;height:19px;}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+/* Bubbles — only 3, lightweight */
+.bubble{
+  position:fixed;border-radius:50%;pointer-events:none;z-index:0;
+  border:1px solid rgba(144,224,239,0.3);
+  background:radial-gradient(circle at 30% 30%,rgba(144,224,239,0.15),transparent);
+  animation:rise linear infinite;
+}
+@keyframes rise{
+  0%  {transform:translateY(105vh) scale(0.6);opacity:0;}
+  8%  {opacity:0.5;}
+  90% {opacity:0.15;}
+  100%{transform:translateY(-5vh) scale(1);opacity:0;}
+}
+
+/* Gary logo */
+.gary{width:2rem;height:2rem;object-fit:contain;animation:float 3s ease-in-out infinite;}
+@keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+
+/* Pulse dot */
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#7090b0;}
+.dot.active{background:#34d399;animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+
+/* Kill banner */
+.kill-banner{
+  background:rgba(127,29,29,0.8);border:1px solid #ef4444;
+  color:#fca5a5;padding:6px 14px;border-radius:8px;font-size:0.75rem;font-weight:700;
+  animation:pulse 1s infinite;
+}
+
+@media(max-width:768px){
+  .tab-bar{display:flex;}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+  .desktop-only{display:none!important;}
+  body{padding-bottom:68px;}
+  .grid-6,.grid-8{grid-template-columns:repeat(2,1fr);}
+  .grid-3-2,.grid-2{grid-template-columns:1fr;}
+}
+@media(min-width:769px){
+  .mobile-only{display:none!important;}
+}
+
+/* ══════════════════════════════════════════════
+   LOADING SCREEN — SpongeBob chases Gary
+══════════════════════════════════════════════ */
+#loading-overlay{
+  position:fixed;inset:0;z-index:9999;
+  background:linear-gradient(180deg,#010c1a 0%,#021630 35%,#031e40 65%,#041428 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  overflow:hidden;transition:opacity 0.55s ease;
+}
+#loading-overlay.hidden{opacity:0;pointer-events:none;}
+
+/* Title */
+.load-title{
+  font-size:clamp(2rem,6vw,3.2rem);font-weight:900;
+  color:#00b4d8;letter-spacing:4px;text-transform:uppercase;
+  text-shadow:0 0 40px rgba(0,180,216,.7),0 0 80px rgba(0,180,216,.3);
+  margin-bottom:6px;
+  animation:load-glow 2.2s ease-in-out infinite;
+}
+@keyframes load-glow{
+  0%,100%{text-shadow:0 0 40px rgba(0,180,216,.6),0 0 80px rgba(0,180,216,.25);}
+  50%{text-shadow:0 0 70px rgba(0,180,216,1),0 0 140px rgba(0,180,216,.5);}
+}
+.load-subtitle{
+  font-size:0.75rem;color:#3a6080;letter-spacing:3px;
+  text-transform:uppercase;margin-bottom:44px;
+}
+
+/* Chase scene */
+.load-scene{
+  position:relative;width:100%;max-width:720px;height:170px;overflow:hidden;
+}
+/* Scrolling seabed */
+.load-seabed{
+  position:absolute;bottom:0;left:0;width:200%;height:32px;
+  background:repeating-linear-gradient(90deg,#0a2a3a 0px,#0a2a3a 60px,#0c3040 60px,#0c3040 120px);
+  animation:seabed-scroll 2.5s linear infinite;
+}
+.load-seabed::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:rgba(0,180,216,0.25);
+}
+@keyframes seabed-scroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+
+/* Characters chase from right to left */
+.load-chase{
+  position:absolute;bottom:30px;left:0;
+  display:flex;align-items:flex-end;gap:0px;
+  animation:load-chase 5.5s linear infinite;
+}
+@keyframes load-chase{
+  0%{transform:translateX(110vw);}
+  100%{transform:translateX(-480px);}
+}
+/* Running bounce for each character */
+.load-run{animation:load-bounce .38s ease-in-out infinite alternate;}
+.load-run-sb{animation:load-bounce .38s ease-in-out infinite alternate;animation-delay:.06s;}
+.load-run-pat{animation:load-bounce .38s ease-in-out infinite alternate;animation-delay:.14s;}
+@keyframes load-bounce{from{transform:translateY(0);}to{transform:translateY(-11px);}}
+
+/* Floating bubbles */
+.load-bubbles{position:absolute;inset:0;pointer-events:none;}
+.lbub{
+  position:absolute;border-radius:50%;
+  border:1.5px solid rgba(0,180,216,0.35);
+  background:rgba(0,180,216,0.04);
+  animation:lbub-rise linear infinite;
+}
+@keyframes lbub-rise{
+  0%{transform:translateY(0) translateX(0) scale(1);opacity:.55;}
+  100%{transform:translateY(-105vh) translateX(20px) scale(1.3);opacity:0;}
+}
+
+/* Status row */
+.load-dots{display:flex;gap:10px;margin-top:28px;}
+.load-dot{
+  width:9px;height:9px;border-radius:50%;background:#00b4d8;
+  animation:ldot-bounce 1.1s ease-in-out infinite;
+}
+.load-dot:nth-child(2){background:#34d399;animation-delay:.18s;}
+.load-dot:nth-child(3){background:#f59e0b;animation-delay:.36s;}
+@keyframes ldot-bounce{0%,100%{transform:translateY(0);opacity:.45;}50%{transform:translateY(-14px);opacity:1;}}
+.load-status{
+  font-size:0.72rem;color:#3a6080;margin-top:10px;
+  letter-spacing:1.5px;text-transform:uppercase;
+}
+
+/* ── Keys modal ── */
+#keys-modal{
+  display:none;position:fixed;inset:0;z-index:200;
+  background:rgba(2,12,27,0.88);backdrop-filter:blur(4px);
+  align-items:center;justify-content:center;padding:16px;
+}
+#keys-modal.open{display:flex;}
+.keys-box{
+  background:rgba(6,26,60,0.98);border:1px solid rgba(0,180,216,0.3);
+  border-radius:14px;max-width:480px;width:100%;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.keys-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;border-bottom:1px solid rgba(0,180,216,0.15);
+}
+.keys-body{padding:16px 18px;display:flex;flex-direction:column;gap:14px;}
+.keys-footer{
+  padding:10px 16px;border-top:1px solid rgba(0,180,216,0.15);
+  display:flex;gap:8px;justify-content:flex-end;align-items:center;
+}
+.keys-group{display:flex;flex-direction:column;gap:6px;}
+.keys-label{font-size:0.72rem;color:#7090b0;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;}
+.keys-status{font-size:0.72rem;margin-left:6px;}
+.keys-status.ok{color:#34d399;} .keys-status.missing{color:#fb7185;}
+input[type=password]{
+  background:rgba(0,50,100,0.3);border:1px solid rgba(0,180,216,0.25);
+  border-radius:7px;color:#d0eaf8;padding:6px 10px;font-size:0.82rem;width:100%;outline:none;
+}
+input[type=password]:focus{border-color:#00b4d8;}
+.keys-hint{font-size:0.7rem;color:#4a6080;line-height:1.5;}
+
+/* ── Verify modal ── */
+#verify-modal{
+  display:none;position:fixed;inset:0;z-index:200;
+  background:rgba(2,12,27,0.88);backdrop-filter:blur(4px);
+  align-items:center;justify-content:center;padding:16px;
+}
+#verify-modal.open{display:flex;}
+.verify-box{
+  background:rgba(6,26,60,0.98);border:1px solid rgba(0,180,216,0.3);
+  border-radius:14px;max-width:540px;width:100%;max-height:80vh;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.verify-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;border-bottom:1px solid rgba(0,180,216,0.15);
+}
+.verify-body{padding:10px 16px;overflow-y:auto;flex:1;}
+.verify-footer{
+  padding:10px 16px;border-top:1px solid rgba(0,180,216,0.15);
+  display:flex;gap:8px;justify-content:flex-end;align-items:center;
+}
+.v-summary{font-size:0.72rem;color:#7090b0;flex:1;}
+.v-row{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:7px 0;border-bottom:1px solid rgba(0,180,216,0.07);
+  font-size:0.8rem;
+}
+.v-row:last-child{border-bottom:none;}
+.v-icon{font-size:0.9rem;width:20px;text-align:center;flex-shrink:0;padding-top:1px;}
+.v-name{color:#d0eaf8;font-weight:600;min-width:150px;flex-shrink:0;}
+.v-detail{color:#7090b0;flex:1;word-break:break-word;}
+.v-ms{color:#4a6080;font-size:0.7rem;white-space:nowrap;padding-top:1px;}
+.v-spinner{text-align:center;padding:32px;color:#7090b0;font-size:0.85rem;}
+</style>
+</head>
+<body>
+
+<!-- Parallax background -->
+<!-- ═══════════════════════════════════════════
+     LOADING SCREEN — SpongeBob chases Gary
+═══════════════════════════════════════════ -->
+<div id="loading-overlay">
+
+  <!-- Background bubbles -->
+  <div class="load-bubbles">
+    <div class="lbub" style="width:18px;height:18px;left:8%;bottom:10%;animation-duration:7s;animation-delay:0s;"></div>
+    <div class="lbub" style="width:10px;height:10px;left:20%;bottom:5%;animation-duration:5.5s;animation-delay:1.2s;"></div>
+    <div class="lbub" style="width:24px;height:24px;left:35%;bottom:15%;animation-duration:8s;animation-delay:0.4s;"></div>
+    <div class="lbub" style="width:14px;height:14px;left:55%;bottom:8%;animation-duration:6s;animation-delay:2s;"></div>
+    <div class="lbub" style="width:8px;height:8px;left:70%;bottom:20%;animation-duration:5s;animation-delay:0.8s;"></div>
+    <div class="lbub" style="width:20px;height:20px;left:82%;bottom:5%;animation-duration:7.5s;animation-delay:1.6s;"></div>
+    <div class="lbub" style="width:12px;height:12px;left:92%;bottom:12%;animation-duration:6.5s;animation-delay:0.3s;"></div>
+    <div class="lbub" style="width:16px;height:16px;left:48%;bottom:25%;animation-duration:9s;animation-delay:3s;"></div>
+  </div>
+
+  <div class="load-title">GARY!!!</div>
+  <div class="load-subtitle">Bikini Bottom Trading</div>
+
+  <!-- Chase scene -->
+  <div class="load-scene">
+    <div class="load-chase">
+
+      <!-- GARY THE SNAIL (ahead, leading left) -->
+      <div class="load-run" style="margin-right:55px;">
+        <svg width="100" height="80" viewBox="0 0 100 80" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="55" cy="63" rx="38" ry="12" fill="#87CEEB"/>
+          <ellipse cx="25" cy="57" rx="15" ry="13" fill="#9ddce9"/>
+          <ellipse cx="66" cy="36" rx="26" ry="22" fill="#CD853F"/>
+          <ellipse cx="66" cy="36" rx="17" ry="14" fill="#8B4513" opacity="0.85"/>
+          <ellipse cx="66" cy="36" rx="9" ry="8" fill="#CD853F"/>
+          <circle  cx="66" cy="36" r="4" fill="#8B4513"/>
+          <path d="M16 51 Q12 40 10 29" stroke="#5a9fbe" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <path d="M25 50 Q22 39 22 28" stroke="#5a9fbe" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <circle cx="10" cy="28" r="9" fill="white" stroke="#7bbcd0" stroke-width="1.5"/>
+          <circle cx="22" cy="27" r="9" fill="white" stroke="#7bbcd0" stroke-width="1.5"/>
+          <circle cx="9"  cy="29" r="5.5" fill="#1a1a5e"/>
+          <circle cx="21" cy="28" r="5.5" fill="#1a1a5e"/>
+          <circle cx="7"  cy="27" r="2.2" fill="white"/>
+          <circle cx="19" cy="26" r="2.2" fill="white"/>
+          <path d="M13 61 Q18 66 26 62" stroke="#4a8aaa" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <line x1="90" y1="52" x2="100" y2="52" stroke="rgba(135,206,235,0.5)" stroke-width="2.5" stroke-linecap="round"/>
+          <line x1="88" y1="60" x2="100" y2="60" stroke="rgba(135,206,235,0.35)" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="92" y1="68" x2="100" y2="68" stroke="rgba(135,206,235,0.2)"  stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- SPONGEBOB (middle) -->
+      <div class="load-run-sb" style="margin-right:6px;">
+        <svg width="80" height="130" viewBox="0 0 80 130" xmlns="http://www.w3.org/2000/svg">
+          <rect x="14" y="12" width="52" height="65" rx="9" fill="#F7D035"/>
+          <circle cx="26" cy="24" r="3.5" fill="#E2B810" opacity="0.55"/>
+          <circle cx="56" cy="20" r="4"   fill="#E2B810" opacity="0.55"/>
+          <circle cx="38" cy="44" r="3"   fill="#E2B810" opacity="0.55"/>
+          <circle cx="22" cy="52" r="2.5" fill="#E2B810" opacity="0.55"/>
+          <circle cx="60" cy="57" r="3.5" fill="#E2B810" opacity="0.55"/>
+          <circle cx="27" cy="34" r="13" fill="white" stroke="#d4c010" stroke-width="0.5"/>
+          <circle cx="48" cy="32" r="12" fill="white" stroke="#d4c010" stroke-width="0.5"/>
+          <circle cx="25" cy="35" r="8"  fill="#60B8E0"/>
+          <circle cx="46" cy="33" r="7.5" fill="#60B8E0"/>
+          <circle cx="23" cy="36" r="5"  fill="#1a1a2e"/>
+          <circle cx="44" cy="34" r="5"  fill="#1a1a2e"/>
+          <circle cx="21" cy="34" r="2"  fill="white"/>
+          <circle cx="42" cy="32" r="2"  fill="white"/>
+          <ellipse cx="34" cy="52" rx="4.5" ry="6" fill="#E8A020"/>
+          <path d="M18 63 Q38 75 62 63" stroke="#8B6914" stroke-width="2" fill="rgba(50,20,0,0.15)"/>
+          <rect x="28" y="63" width="10" height="9" rx="1.5" fill="white"/>
+          <rect x="41" y="63" width="10" height="9" rx="1.5" fill="white"/>
+          <line x1="38" y1="63" x2="38" y2="72" stroke="#e8e8e8" stroke-width="1"/>
+          <rect x="14" y="68" width="52" height="26" rx="5" fill="#7A5A10"/>
+          <rect x="28" y="68" width="24" height="7"  rx="3" fill="#C8A010"/>
+          <rect x="35" y="69" width="10" height="5"  rx="1.5" fill="#7A5A10"/>
+          <polygon points="38,75 34,78 38,95 42,78" fill="#C41E3A"/>
+          <polygon points="35,75 41,75 40,79 36,79" fill="#8B0A20"/>
+          <rect x="6"  y="92" width="15" height="24" rx="6" fill="#F7D035" transform="rotate(-22 14 104)"/>
+          <rect x="52" y="90" width="15" height="24" rx="6" fill="#F7D035" transform="rotate(18 59 102)"/>
+          <ellipse cx="9"  cy="116" rx="13" ry="7" fill="#1a0800" transform="rotate(-22 9 116)"/>
+          <ellipse cx="63" cy="112" rx="13" ry="7" fill="#1a0800" transform="rotate(18 63 112)"/>
+          <path d="M14 45 Q2 57 5 70"  stroke="#F7D035" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <circle cx="5" cy="70" r="6.5" fill="white"/>
+          <path d="M66 42 Q76 32 72 20" stroke="#F7D035" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <circle cx="72" cy="20" r="6.5" fill="white"/>
+        </svg>
+      </div>
+
+      <!-- PATRICK (furthest behind) -->
+      <div class="load-run-pat">
+        <svg width="90" height="120" viewBox="0 0 90 120" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="45" cy="48" rx="32" ry="40" fill="#FFB6C1"/>
+          <circle cx="28" cy="40" r="10" fill="white"/>
+          <circle cx="50" cy="38" r="10" fill="white"/>
+          <circle cx="26" cy="41" r="6.5" fill="#1a1a3e"/>
+          <circle cx="48" cy="39" r="6.5" fill="#1a1a3e"/>
+          <circle cx="24" cy="39" r="2.5" fill="white"/>
+          <circle cx="46" cy="37" r="2.5" fill="white"/>
+          <path d="M20 30 Q28 26 36 29" stroke="#880020" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M41 27 Q50 23 59 27" stroke="#880020" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M22 60 Q38 72 60 60" stroke="#BB5070" stroke-width="2" fill="none"/>
+          <ellipse cx="40" cy="64" rx="15" ry="9" fill="#BB3060" opacity="0.85"/>
+          <ellipse cx="40" cy="70" rx="8"  ry="5" fill="#FF607A"/>
+          <rect x="14" y="76" width="62" height="36" rx="8" fill="#7C3FA8"/>
+          <rect x="14" y="76" width="62" height="8"  rx="4" fill="#9B50C0"/>
+          <circle cx="35" cy="92" r="5" fill="#FFE020"/>
+          <circle cx="30" cy="92" r="4" fill="#FF80C0"/>
+          <circle cx="40" cy="92" r="4" fill="#FF80C0"/>
+          <circle cx="35" cy="87" r="4" fill="#FF80C0"/>
+          <circle cx="35" cy="97" r="4" fill="#FF80C0"/>
+          <circle cx="60" cy="98" r="4" fill="#FFE020"/>
+          <circle cx="56" cy="98" r="3" fill="#FF80C0"/>
+          <circle cx="64" cy="98" r="3" fill="#FF80C0"/>
+          <ellipse cx="26" cy="111" rx="13" ry="9" fill="#FFB6C1" transform="rotate(-18 26 111)"/>
+          <ellipse cx="62" cy="108" rx="13" ry="9" fill="#FFB6C1" transform="rotate(20 62 108)"/>
+          <circle cx="18" cy="116" r="5" fill="#FF9EB5"/>
+          <circle cx="14" cy="113" r="4" fill="#FF9EB5"/>
+          <circle cx="65" cy="115" r="5" fill="#FF9EB5"/>
+          <circle cx="70" cy="112" r="4" fill="#FF9EB5"/>
+          <path d="M14 52 Q3 40 6 28"  stroke="#FFB6C1" stroke-width="12" fill="none" stroke-linecap="round"/>
+          <path d="M74 50 Q82 60 80 74" stroke="#FFB6C1" stroke-width="12" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+    </div><!-- /chase -->
+    <div class="load-seabed"></div>
+  </div><!-- /scene -->
+
+  <div class="load-dots">
+    <div class="load-dot"></div>
+    <div class="load-dot"></div>
+    <div class="load-dot"></div>
+  </div>
+  <div class="load-status" id="load-status-text">Connecting to engine...</div>
+
+</div><!-- /loading-overlay -->
+
+<div id="bg-parallax"></div>
+
+<!-- 3 lightweight bubbles -->
+<div class="bubble" style="width:12px;height:12px;left:15%;animation-duration:16s;animation-delay:0s;"></div>
+<div class="bubble" style="width:20px;height:20px;left:55%;animation-duration:22s;animation-delay:6s;"></div>
+<div class="bubble" style="width:8px; height:8px; left:82%;animation-duration:14s;animation-delay:11s;"></div>
+
+<div style="position:relative;z-index:1;">
+
+<!-- HEADER -->
+<header>
+  <div class="header-inner">
+    <img src="/images/logo.png" class="gary" alt="Garypto">
+    <div style="margin-right:6px;">
+      <div style="font-weight:900;font-size:1.1rem;color:#00b4d8;letter-spacing:1px;">GARYPTO</div>
+      <div style="font-size:0.65rem;color:#7090b0;" data-i18n="tagline">Bikini Bottom Trading</div>
+    </div>
+
+    <span id="badge-mode" class="badge badge-paper">📄 <span data-i18n="paper">PAPER</span></span>
+    <span id="badge-status" class="badge badge-off">⬤ <span data-i18n="stopped">STOPPED</span></span>
+    <span id="badge-api" class="badge badge-loading" title="Checking Binance API…">🔌 <span class="badge-spin">⟳</span> Binance API</span>
+    <span id="badge-tg"  class="badge badge-loading" title="Checking Telegram…">✈ <span class="badge-spin">⟳</span> Telegram</span>
+    <span id="kill-banner" class="kill-banner" style="display:none;">🚨 KILL SWITCH</span>
+
+    <div style="flex:1;"></div>
+
+    <span id="readonly-banner">👁 View only</span>
+    <button onclick="openKeys()" class="btn btn-ghost btn-sm interactive" title="Configure API keys">🔑 Keys</button>
+    <button onclick="openVerify()" class="btn btn-ghost btn-sm" title="Test all system interactions">⚙ Verify</button>
+    <button onclick="setLang('en')" id="btn-en" class="btn btn-ocean btn-sm">EN</button>
+    <button onclick="setLang('fr')" id="btn-fr" class="btn btn-ghost btn-sm">FR</button>
+    <button id="btn-start" onclick="apiStart()" class="btn btn-green interactive">▶ <span data-i18n="start">Start</span></button>
+    <button id="btn-stop"  onclick="apiStop()"  class="btn btn-red interactive"   style="display:none;">■ <span data-i18n="stop">Stop</span></button>
+    <button id="btn-mode"  onclick="toggleMode()" class="btn btn-ghost btn-sm interactive live-only" data-i18n="switch_live">→ Live</button>
+  </div>
+</header>
+
+<!-- TICKER -->
+<div id="ticker"><div class="tick-item" style="color:#7090b0;font-size:0.75rem;">Loading...</div></div>
+
+<!-- MAIN -->
+<div class="container">
+
+  <!-- Stats row -->
+  <div class="grid-8" style="margin-bottom:12px;">
+    <div class="stat-card" title="Total portfolio value including unrealized P&L from open positions">
+      <div class="stat-label"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#00b4d8;margin-right:4px;vertical-align:middle;"></span><span data-i18n="capital">Capital</span></div>
+      <div id="s-capital" class="stat-value">$—</div>
+    </div>
+    <div class="stat-card" title="Capital from closed trades only — excludes open position P&L">
+      <div class="stat-label"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f59e0b;margin-right:4px;vertical-align:middle;"></span><span data-i18n="cap_realized">Cap. Realized</span></div>
+      <div id="s-cap-realized" class="stat-value" style="color:#f59e0b;">$—</div>
+    </div>
+    <div class="stat-card" title="Total P&L including unrealized gains/losses from open positions">
+      <div class="stat-label"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#00b4d8;margin-right:4px;vertical-align:middle;"></span><span data-i18n="total_pnl">Total P&L</span></div>
+      <div id="s-pnl" class="stat-value">—</div>
+    </div>
+    <div class="stat-card" title="P&L from closed trades only — what is actually banked">
+      <div class="stat-label"><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f59e0b;margin-right:4px;vertical-align:middle;"></span><span data-i18n="pnl_realized">P&L Realized</span></div>
+      <div id="s-pnl-realized" class="stat-value" style="color:#f59e0b;">—</div>
+    </div>
+    <div class="stat-card"><div class="stat-label" data-i18n="win_rate">Win Rate</div><div id="s-wr" class="stat-value">—%</div></div>
+    <div class="stat-card"><div class="stat-label" data-i18n="trades">Trades</div><div id="s-trades" class="stat-value">—</div></div>
+    <div class="stat-card"><div class="stat-label" data-i18n="open_pos">Open</div><div id="s-open" class="stat-value" style="color:#00b4d8;">—</div></div>
+    <div class="stat-card"><div class="stat-label" data-i18n="drawdown">Drawdown</div><div id="s-dd" class="stat-value">—</div></div>
+  </div>
+
+  <!-- DESKTOP: Chart + Thinking -->
+  <div class="grid-3-2 desktop-only">
+    <div class="glass panel">
+      <div class="panel-title" data-i18n="pnl_curve">P&L Curve</div>
+      <div class="chart-container"><canvas id="pnl-chart"></canvas></div>
+    </div>
+    <div class="glass panel">
+      <div class="panel-title">
+        <span data-i18n="ai_thinking">🧠 AI Thinking</span>
+        <span id="think-dot" class="dot"></span>
+      </div>
+      <div id="think-symbol" style="font-size:0.75rem;color:#00b4d8;font-family:monospace;margin-bottom:6px;">—</div>
+      <div class="score-wrap">
+        <div class="score-row"><span data-i18n="score">Score</span><span id="score-val">—/100</span></div>
+        <div class="score-bg"><div id="score-fill" class="score-fill" style="width:0%;background:#00b4d8;"></div></div>
+      </div>
+      <div id="think-log" class="think-log"><span class="t-dim" data-i18n="waiting">Waiting for engine...</span></div>
+    </div>
+  </div>
+
+  <!-- DESKTOP: Positions + Trades -->
+  <div class="grid-2 desktop-only">
+    <div class="glass panel">
+      <div class="panel-title" data-i18n="open_positions">Open Positions</div>
+      <div style="overflow-x:auto;">
+        <table><thead><tr>
+          <th data-i18n="symbol">Symbol</th><th data-i18n="entry">Entry</th>
+          <th data-i18n="current">Current</th><th>P&L</th>
+          <th>SL / TP</th><th data-i18n="age">Age</th><th data-i18n="score">Score</th>
+        </tr></thead>
+        <tbody id="pos-body"><tr><td colspan="7" style="text-align:center;color:#7090b0;padding:16px;" data-i18n="no_positions">No open positions</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="glass panel">
+      <div class="panel-title" data-i18n="recent_trades">Recent Trades</div>
+      <div style="overflow-x:auto;">
+        <table><thead><tr>
+          <th data-i18n="symbol">Symbol</th><th data-i18n="entry">Entry</th>
+          <th data-i18n="exit">Exit</th><th>P&L</th><th data-i18n="reason">Reason</th>
+        </tr></thead>
+        <tbody id="trades-body"><tr><td colspan="5" style="text-align:center;color:#7090b0;padding:16px;" data-i18n="no_trades">No trades yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- DESKTOP: Settings + Strategy -->
+  <div class="grid-2 desktop-only">
+    <div class="glass panel">
+      <div class="panel-title" data-i18n="settings">Settings</div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <div style="font-size:0.72rem;color:#7090b0;margin-bottom:6px;" data-i18n="trading_mode">Trading Mode</div>
+          <div style="display:flex;gap:8px;" class="interactive">
+            <button onclick="setMode('paper')" class="btn btn-ocean" style="flex:1;" data-i18n="paper_mode">📄 Paper</button>
+            <button onclick="setMode('live')"  class="btn btn-ghost live-only" style="flex:1;" data-i18n="live_mode">⚡ Live</button>
+          </div>
+        </div>
+        <div id="paper-section" class="interactive">
+          <div style="font-size:0.72rem;color:#7090b0;margin-bottom:6px;" data-i18n="paper_capital">Paper Capital (USDT)</div>
+          <div style="display:flex;gap:8px;">
+            <input type="number" id="cap-input" value="100" min="10">
+            <button onclick="setCapital()" class="btn btn-ocean btn-sm" style="white-space:nowrap;" data-i18n="apply">Apply</button>
+          </div>
+        </div>
+        <div id="live-section" style="display:none;" class="interactive">
+          <div style="font-size:0.72rem;color:#7090b0;margin-bottom:6px;" data-i18n="consolidate_desc">Convert all assets to USDT</div>
+          <button onclick="apiConsolidate()" class="btn btn-ocean btn-block" data-i18n="consolidate">🔄 Consolidate to USDT</button>
+        </div>
+        <button onclick="apiReset()" class="btn btn-ghost btn-block btn-sm interactive" data-i18n="reset">↺ Reset Portfolio</button>
+      </div>
+    </div>
+    <div class="glass panel">
+      <div class="panel-title">Strategy — GaryScalp v2</div>
+      <div id="strat-desc" style="font-size:0.76rem;color:#7090b0;line-height:1.6;margin-bottom:10px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div class="stat-card"><div class="stat-label" data-i18n="entry_threshold">Threshold</div><div id="p-thr" class="stat-value" style="font-size:1rem;color:#00b4d8;">60/100</div></div>
+        <div class="stat-card"><div class="stat-label">SL / TP</div><div class="stat-value" style="font-size:0.85rem;">ATR-based</div></div>
+        <div class="stat-card"><div class="stat-label" data-i18n="time_stop">Time Stop</div><div id="p-time" class="stat-value" style="font-size:1rem;">2h</div></div>
+        <div class="stat-card"><div class="stat-label" data-i18n="pos_size">Pos. Size</div><div id="p-size" class="stat-value" style="font-size:1rem;">22%</div></div>
+      </div>
+      <div id="regime-info"></div>
+    </div>
+  </div>
+
+  <!-- MOBILE tabs content -->
+  <div class="mobile-only">
+    <div id="m-tab-chart" class="tab-panel active">
+      <div class="glass panel">
+        <div class="panel-title" data-i18n="pnl_curve">P&L Curve</div>
+        <div class="chart-container"><canvas id="m-pnl-chart"></canvas></div>
+      </div>
+    </div>
+    <div id="m-tab-think" class="tab-panel">
+      <div class="glass panel">
+        <div class="panel-title"><span data-i18n="ai_thinking">🧠 AI Thinking</span><span id="m-dot" class="dot"></span></div>
+        <div id="m-think-symbol" style="font-size:0.75rem;color:#00b4d8;font-family:monospace;margin-bottom:6px;">—</div>
+        <div class="score-wrap">
+          <div class="score-row"><span data-i18n="score">Score</span><span id="m-score-val">—/100</span></div>
+          <div class="score-bg"><div id="m-score-fill" class="score-fill" style="width:0%;"></div></div>
+        </div>
+        <div id="m-think-log" class="think-log" style="height:320px;"></div>
+      </div>
+    </div>
+    <div id="m-tab-pos" class="tab-panel">
+      <div class="glass panel" style="margin-bottom:10px;">
+        <div class="panel-title" data-i18n="open_positions">Positions</div>
+        <div style="overflow-x:auto;"><table><thead><tr>
+          <th>Symbol</th><th>P&L</th><th>SL/TP</th><th>Age</th>
+        </tr></thead><tbody id="m-pos-body"><tr><td colspan="4" style="text-align:center;color:#7090b0;padding:12px;" data-i18n="no_positions">No positions</td></tr></tbody></table></div>
+      </div>
+      <div class="glass panel">
+        <div class="panel-title" data-i18n="recent_trades">Trades</div>
+        <div style="overflow-x:auto;"><table><thead><tr>
+          <th>Symbol</th><th>P&L</th><th>Reason</th>
+        </tr></thead><tbody id="m-trades-body"><tr><td colspan="3" style="text-align:center;color:#7090b0;padding:12px;" data-i18n="no_trades">No trades</td></tr></tbody></table></div>
+      </div>
+    </div>
+    <div id="m-tab-settings" class="tab-panel">
+      <div class="glass panel">
+        <div class="panel-title" data-i18n="settings">Settings</div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;gap:8px;" class="interactive">
+            <button onclick="setMode('paper')" class="btn btn-ocean btn-sm" style="flex:1;" data-i18n="paper_mode">📄 Paper</button>
+            <button onclick="setMode('live')"  class="btn btn-ghost btn-sm live-only" style="flex:1;" data-i18n="live_mode">⚡ Live</button>
+          </div>
+          <div style="display:flex;gap:8px;" class="interactive">
+            <input type="number" id="m-cap-input" value="100" min="10">
+            <button onclick="setCapital(true)" class="btn btn-ocean btn-sm" data-i18n="apply">Apply</button>
+          </div>
+          <button onclick="apiReset()" class="btn btn-ghost btn-sm interactive" data-i18n="reset">↺ Reset</button>
+          <div style="font-size:0.75rem;color:#7090b0;line-height:1.6;" id="m-strat-desc"></div>
+          <div id="m-regime-info"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- Mobile tab bar -->
+<nav class="tab-bar">
+  <button class="tab-btn active" id="tb-chart" onclick="switchTab('chart')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    <span data-i18n="chart">Chart</span>
+  </button>
+  <button class="tab-btn" id="tb-think" onclick="switchTab('think')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    <span data-i18n="thinking">AI</span>
+  </button>
+  <button class="tab-btn" id="tb-pos" onclick="switchTab('pos')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+    <span data-i18n="positions">Trades</span>
+  </button>
+  <button class="tab-btn" id="tb-settings" onclick="switchTab('settings')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93A10 10 0 1 0 4.93 19.07 10 10 0 0 0 19.07 4.93z"/></svg>
+    <span data-i18n="settings">Settings</span>
+  </button>
+</nav>
+
+</div><!-- /z-1 -->
+
+<!-- Toast -->
+<div id="toast" style="
+  position:fixed;top:14px;right:14px;z-index:999;
+  background:rgba(6,26,60,0.97);border:1px solid rgba(0,180,216,0.4);
+  border-radius:10px;padding:10px 16px;font-size:0.82rem;max-width:280px;
+  display:none;transition:opacity 0.3s;
+"></div>
+
+<script>
+/* ═══════════════ TRANSLATIONS ═══════════════ */
+const T={
+  en:{tagline:"Bikini Bottom Trading",paper:"PAPER",stopped:"STOPPED",running:"RUNNING",
+    start:"Start",stop:"Stop",switch_live:"→ Live",switch_paper:"→ Paper",
+    capital:"Capital",cap_realized:"Cap. Realized",total_pnl:"Total P&L",pnl_realized:"P&L Realized",win_rate:"Win Rate",trades:"Trades",
+    open_pos:"Open",drawdown:"Drawdown",pnl_curve:"P&L Curve",ai_thinking:"🧠 AI Thinking",
+    score:"Score",waiting:"Waiting for engine...",open_positions:"Open Positions",
+    symbol:"Symbol",entry:"Entry",current:"Current",age:"Age",
+    no_positions:"No open positions",recent_trades:"Recent Trades",exit:"Exit",
+    reason:"Reason",no_trades:"No trades yet",settings:"Settings",
+    trading_mode:"Trading Mode",paper_mode:"📄 Paper",live_mode:"⚡ Live",
+    paper_capital:"Paper Capital (USDT)",apply:"Apply",
+    consolidate_desc:"Convert all assets to USDT",consolidate:"🔄 Consolidate to USDT",
+    reset:"↺ Reset Portfolio",entry_threshold:"Threshold",time_stop:"Time Stop",
+    pos_size:"Pos. Size",chart:"Chart",thinking:"AI",positions:"Trades",
+    confirming_live:"⚠️ Switch to LIVE mode? Real Binance orders will be placed.",
+  },
+  fr:{tagline:"Trading Bikini Bottom",paper:"PAPIER",stopped:"ARRÊTÉ",running:"EN COURS",
+    start:"Démarrer",stop:"Arrêter",switch_live:"→ Réel",switch_paper:"→ Papier",
+    capital:"Capital",cap_realized:"Cap. Réalisé",total_pnl:"P&L Total",pnl_realized:"P&L Réalisé",win_rate:"Taux Gain",trades:"Trades",
+    open_pos:"Ouvert",drawdown:"Drawdown",pnl_curve:"Courbe P&L",ai_thinking:"🧠 Analyse IA",
+    score:"Score",waiting:"En attente du moteur...",open_positions:"Positions Ouvertes",
+    symbol:"Symbole",entry:"Entrée",current:"Actuel",age:"Durée",
+    no_positions:"Aucune position",recent_trades:"Trades Récents",exit:"Sortie",
+    reason:"Raison",no_trades:"Aucun trade",settings:"Paramètres",
+    trading_mode:"Mode",paper_mode:"📄 Papier",live_mode:"⚡ Réel",
+    paper_capital:"Capital Papier (USDT)",apply:"Appliquer",
+    consolidate_desc:"Convertir tous les actifs en USDT",consolidate:"🔄 Consolider en USDT",
+    reset:"↺ Réinitialiser",entry_threshold:"Seuil",time_stop:"Stop Temps",
+    pos_size:"Taille Pos.",chart:"Graphique",thinking:"IA",positions:"Trades",
+    confirming_live:"⚠️ Passer en mode RÉEL ? De vraies commandes Binance seront passées.",
+  }
+};
+let lang=localStorage.getItem('lang')||'en';
+function setLang(l){
+  lang=l; localStorage.setItem('lang',l);
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k=el.getAttribute('data-i18n');
+    if(T[l][k]!==undefined) el.textContent=T[l][k];
+  });
+  document.getElementById('btn-en').className='btn btn-sm '+(l==='en'?'btn-ocean':'btn-ghost');
+  document.getElementById('btn-fr').className='btn btn-sm '+(l==='fr'?'btn-ocean':'btn-ghost');
+}
+function t(k){return T[lang][k]||k;}
+setLang(lang);
+
+/* ═══════════════ CHART ═══════════════ */
+function makeChart(id){
+  const el=document.getElementById(id);
+  if(!el) return null;
+  return new Chart(el,{
+    type:'line',
+    data:{labels:[],datasets:[
+      {
+        label:'Total P&L',
+        data:[],
+        borderColor:'#00b4d8',
+        backgroundColor:'rgba(0,180,216,0.06)',
+        fill:true,tension:0.4,pointRadius:0,borderWidth:1.5,
+        borderDash:[6,3],
+        order:2,
+      },
+      {
+        label:'Realized P&L',
+        data:[],
+        borderColor:'#f59e0b',
+        backgroundColor:'rgba(245,158,11,0.10)',
+        fill:true,tension:0.4,pointRadius:2,borderWidth:2,
+        order:1,
+      },
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:0},
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{
+          display:true,
+          position:'top',
+          align:'end',
+          labels:{
+            color:'#7090b0',
+            font:{size:10,family:"'Exo 2',sans-serif"},
+            usePointStyle:true,
+            pointStyle:'line',
+            padding:16,
+            boxWidth:24,
+            boxHeight:2,
+          }
+        },
+        tooltip:{
+          backgroundColor:'rgba(2,12,27,0.95)',
+          titleColor:'#7090b0',bodyColor:'#d0eaf8',
+          borderColor:'rgba(0,180,216,0.25)',borderWidth:1,
+          padding:10,
+          callbacks:{
+            label:c=>{
+              const u=c.parsed.y;
+              const e=toEur(u);
+              const sign=u>=0?'+':'';
+              const name=c.dataset.label;
+              return e!==null
+                ? ` ${name}: ${sign}$${u.toFixed(2)} / €${e.toFixed(2)}`
+                : ` ${name}: ${sign}$${u.toFixed(2)}`;
+            }
+          }
+        }
+      },
+      scales:{
+        x:{ticks:{color:'#7090b0',maxTicksLimit:5,font:{size:10}},grid:{color:'rgba(0,80,140,0.12)'}},
+        y:{ticks:{color:'#7090b0',font:{size:10},callback:v=>(v>=0?'+':'')+' $'+v.toFixed(2)},grid:{color:'rgba(0,80,140,0.12)'}}
+      }
+    }
+  });
+}
+const chart=makeChart('pnl-chart');
+const mChart=makeChart('m-pnl-chart');
+
+let lastChartUpdate=0;
+function updateChart(history){
+  if(!history) return;
+  const now=Date.now();
+  if(now-lastChartUpdate<5000) return; // throttle: max once per 5s
+  lastChartUpdate=now;
+  if(!history.length){
+    [chart,mChart].forEach(c=>{
+      if(!c) return;
+      c.data.labels=[];
+      c.data.datasets[0].data=[];
+      c.data.datasets[1].data=[];
+      c.update('none');
+    });
+    return;
+  }
+  const labels=history.map(h=>new Date(h.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
+  const totalVals=history.map(h=>h.total_pnl);
+  const realizedVals=history.map(h=>h.realized_pnl??0);
+  const last=history[history.length-1];
+  const totalColor=(last&&last.total_pnl>=0)?'#00b4d8':'#fb7185';
+  const totalBg=totalColor==='#00b4d8'?'rgba(0,180,216,0.06)':'rgba(251,113,133,0.06)';
+  [chart,mChart].forEach(c=>{
+    if(!c) return;
+    c.data.labels=labels;
+    c.data.datasets[0].data=totalVals;
+    c.data.datasets[0].borderColor=totalColor;
+    c.data.datasets[0].backgroundColor=totalBg;
+    c.data.datasets[1].data=realizedVals;
+    c.update('none');
+  });
+}
+function reloadFullState(){
+  clearThink();
+  ['think-symbol','m-think-symbol'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='—';});
+  ['think-dot','m-dot'].forEach(id=>{const e=document.getElementById(id);if(e)e.className='dot';});
+  fetch('/api/state').then(r=>r.json()).then(d=>{
+    updateStats(d.stats);
+    updatePositions(d.positions,false);updatePositions(d.positions,true);
+    updateTrades(d.recent_trades,false);updateTrades(d.recent_trades,true);
+    lastChartUpdate=0;updateChart(d.pnl_history);
+    // Sync capital inputs with the current session's start capital
+    const sc=d.stats&&d.stats.start_capital;
+    if(sc)['cap-input','m-cap-input'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=sc;});
+    // Update strategy panel
+    if(d.strategy)updateStrategyPanel(d.strategy);
+    // Show/hide kill-switch banner based on live risk state
+    const kb=document.getElementById('kill-banner');
+    if(kb&&d.risk)kb.style.display=d.risk.halted?'':'none';
+    // Sync app state flags
+    if(d.trading_enabled!==undefined){appState.trading_enabled=d.trading_enabled;updateBadges(d.trading_enabled,d.mode||appState.mode);}
+    if(d.api_connected!==undefined){appState.api_connected=d.api_connected;updateApiStatus(d.api_connected);}
+    if(d.telegram_connected!==undefined)updateTelegramStatus(d.telegram_connected);
+  });
+}
+
+/* ═══════════════ STATE ═══════════════ */
+let appState={trading_enabled:false,mode:'paper'};
+let eurRate=null;        // EUR per USDT (derived from EURUSDT price)
+let currentPositions=[]; // cached for ticker P&L overlay
+
+function toEur(usd){return eurRate!==null?usd*eurRate:null;}
+function fmtPx(v){
+  if(v<0.000001) return v.toExponential(2);
+  if(v<0.0001)   return v.toFixed(8);
+  if(v<0.01)     return v.toFixed(6);
+  if(v<1)        return v.toFixed(4);
+  if(v<100)      return v.toFixed(2);
+  if(v<10000)    return v.toFixed(1);
+  return v.toFixed(0);
+}
+function dualPx(usd){
+  const e=toEur(usd);
+  return `$${fmtPx(usd)}`+(e!==null?` <span style="color:#7090b0;font-size:0.85em;">/ €${fmtPx(e)}</span>`:'');
+}
+function updateEurRate(prices){
+  if(prices&&prices['EURUSDT']) eurRate=1/prices['EURUSDT'];
+}
+
+function updateStats(s){
+  if(!s) return;
+  const pnl=s.total_pnl??0, pct=s.total_pnl_pct??0, dd=s.drawdown_pct??0;
+  const rpnl=s.realised_pnl??s.realized_pnl??0;
+  const pc=pnl>=0?'color:#34d399':'color:#fb7185';
+  const dc=dd>10?'color:#fb7185':dd>5?'color:#fbbf24':'color:#34d399';
+  const total=s.total_value??s.capital??0;
+  const realCap=s.capital??0;
+  const eurTotal=toEur(total), eurPnl=toEur(pnl);
+  const eurRealCap=toEur(realCap), eurRpnl=toEur(rpnl);
+
+  // Capital — total (incl. unrealized)
+  document.getElementById('s-capital').innerHTML=
+    `$${total.toFixed(2)}`+(eurTotal!==null?`<br><span style="font-size:0.85rem;color:#7090b0;">€${eurTotal.toFixed(2)}</span>`:'');
+
+  // Capital — realized only (closed trades banked)
+  document.getElementById('s-cap-realized').innerHTML=
+    `$${realCap.toFixed(2)}`+(eurRealCap!==null?`<br><span style="font-size:0.85rem;color:#7090b0;">€${eurRealCap.toFixed(2)}</span>`:'');
+
+  // P&L — total (incl. unrealized)
+  document.getElementById('s-pnl').innerHTML=
+    `<span style="${pc}">${pnl>=0?'+':''}$${pnl.toFixed(2)} (${pct>=0?'+':''}${pct.toFixed(2)}%)`+
+    (eurPnl!==null?`<br><span style="font-size:0.8rem;">€${eurPnl>=0?'+':''}${eurPnl.toFixed(2)}</span>`:'')+'</span>';
+
+  // P&L — realized only
+  const rpc=rpnl>=0?'color:#f59e0b':'color:#fb7185';
+  document.getElementById('s-pnl-realized').innerHTML=
+    `<span style="${rpc}">${rpnl>=0?'+':''}$${rpnl.toFixed(2)}`+
+    (eurRpnl!==null?`<br><span style="font-size:0.8rem;">€${eurRpnl>=0?'+':''}${eurRpnl.toFixed(2)}</span>`:'')+'</span>';
+
+  document.getElementById('s-wr').textContent=(s.win_rate??0).toFixed(1)+'%';
+  document.getElementById('s-trades').textContent=s.total_trades??0;
+  document.getElementById('s-open').textContent=s.open_positions??0;
+  document.getElementById('s-dd').innerHTML=`<span style="${dc}">${dd.toFixed(2)}%</span>`;
+}
+
+function updateApiStatus(state){
+  // state: true = connected, false = disconnected, null/undefined = loading
+  const b=document.getElementById('badge-api');
+  if(b){
+    if(state===true){
+      b.className='badge badge-on';
+      b.title='Binance API connectée';
+      b.innerHTML='🔌 Binance API ✓';
+    } else if(state===false){
+      b.className='badge badge-off';
+      b.title='Binance API non connectée — mode paper uniquement';
+      b.innerHTML='🔌 Binance API';
+    } else {
+      b.className='badge badge-loading';
+      b.title='Vérification Binance API…';
+      b.innerHTML='🔌 <span class="badge-spin">⟳</span> Binance API';
+    }
+  }
+  const live=state===true;
+  document.querySelectorAll('.live-only').forEach(el=>{
+    el.disabled=!live;
+    el.title=live?'':'Binance API non connectée';
+    el.style.opacity=live?'':'0.4';
+    el.style.cursor=live?'':'not-allowed';
+  });
+}
+function updateTelegramStatus(state){
+  // state: true = connected, false = disconnected, null/undefined = loading
+  const b=document.getElementById('badge-tg');
+  if(!b) return;
+  if(state===true){
+    b.className='badge badge-on';
+    b.title='Telegram connecté';
+    b.innerHTML='✈ Telegram ✓';
+  } else if(state===false){
+    b.className='badge badge-off';
+    b.title='Telegram non connecté — configurer via 🔑 Keys';
+    b.innerHTML='✈ Telegram';
+  } else {
+    b.className='badge badge-loading';
+    b.title='Vérification Telegram…';
+    b.innerHTML='✈ <span class="badge-spin">⟳</span> Telegram';
+  }
+}
+
+function updateBadges(trading,mode){
+  const bm=document.getElementById('badge-mode');
+  const bs=document.getElementById('badge-status');
+  if(bm){bm.className='badge '+(mode==='live'?'badge-live':'badge-paper');
+    bm.innerHTML=mode==='live'?'⚡ <span>LIVE</span>':`📄 <span>${t('paper')}</span>`;}
+  if(bs){bs.className='badge '+(trading?'badge-on':'badge-off');
+    bs.innerHTML=trading?`⬤ <span>${t('running')}</span>`:`⬤ <span>${t('stopped')}</span>`;}
+  const ss=document.getElementById('btn-start'), sp=document.getElementById('btn-stop');
+  if(ss) ss.style.display=trading?'none':'';
+  if(sp) sp.style.display=trading?'':'none';
+  const bmode=document.getElementById('btn-mode');
+  if(bmode) bmode.textContent=mode==='live'?t('switch_paper'):t('switch_live');
+  const ps=document.getElementById('paper-section'),ls=document.getElementById('live-section');
+  if(ps) ps.style.display=mode==='live'?'none':'';
+  if(ls) ls.style.display=mode==='live'?'':'none';
+}
+
+let tickerThrottle=0;
+function updateTicker(prices){
+  if(!prices) return;
+  const now=Date.now();
+  if(now-tickerThrottle<8000) return; // max once per 8s
+  tickerThrottle=now;
+  updateEurRate(prices);
+  const el=document.getElementById('ticker');
+  if(!el) return;
+  // Build position map for P&L overlay
+  const posMap={};
+  currentPositions.forEach(p=>{posMap[p.symbol]=p;});
+  // Show all trading symbols (exclude EURUSDT display pair)
+  const syms=Object.keys(prices).filter(s=>s.endsWith('USDT')&&s!=='EURUSDT');
+  el.innerHTML=syms.map(s=>{
+    const p=prices[s]; if(!p) return '';
+    const eurP=toEur(p);
+    let pnlHtml='';
+    if(posMap[s]){
+      const pnl=posMap[s].unrealised_pnl??0;
+      const pct=posMap[s].unrealised_pnl_pct??0;
+      const col=pnl>=0?'#34d399':'#fb7185';
+      pnlHtml=`<span style="font-size:0.63rem;color:${col};font-weight:700;">${pnl>=0?'+':''}$${Math.abs(pnl).toFixed(2)} (${pct>=0?'+':''}${pct.toFixed(1)}%)</span>`;
+    }
+    return `<div class="tick-item">
+      <span style="font-weight:700;color:#00b4d8;font-size:0.72rem;">${s.replace('USDT','')}</span>
+      <span style="font-family:monospace;color:#d0eaf8;font-size:0.7rem;">$${fmtPx(p)}</span>
+      ${eurP!==null?`<span style="font-family:monospace;color:#7090b0;font-size:0.65rem;">€${fmtPx(eurP)}</span>`:''}
+      ${pnlHtml}
+    </div>`;
+  }).join('');
+}
+
+function updatePositions(list,mobile){
+  if(!mobile) currentPositions=list||[];
+  const id=mobile?'m-pos-body':'pos-body';
+  const el=document.getElementById(id); if(!el) return;
+  if(!list||!list.length){
+    el.innerHTML=`<tr><td colspan="${mobile?4:7}" style="text-align:center;color:#7090b0;padding:14px;">${t('no_positions')}</td></tr>`;
+    return;
+  }
+  el.innerHTML=list.map(p=>{
+    const pnl=p.unrealised_pnl??0, pct=p.unrealised_pnl_pct??0;
+    const pc=pnl>=0?'color:#34d399':'color:#fb7185';
+    const eurPnl=toEur(pnl);
+    if(mobile) return `<tr>
+      <td style="font-weight:700;color:#00b4d8;">${p.symbol.replace('USDT','')}</td>
+      <td style="${pc}">${pct>=0?'+':''}${pct.toFixed(2)}%${eurPnl!==null?`<br><span style="font-size:0.65rem;">€${eurPnl>=0?'+':''}${eurPnl.toFixed(2)}</span>`:''}</td>
+      <td style="font-size:0.72rem;"><span style="color:#fb7185;">SL ${fmtPx(p.stop_loss??0)}</span><br><span style="color:#34d399;">TP ${fmtPx(p.take_profit??0)}</span></td>
+      <td style="color:#7090b0;">${(p.age_hours??0).toFixed(1)}h</td></tr>`;
+    return `<tr>
+      <td style="font-weight:700;color:#00b4d8;">${p.symbol}</td>
+      <td>${dualPx(p.entry_price??0)}</td>
+      <td>${dualPx(p.current_price??0)}</td>
+      <td style="${pc}">${pnl>=0?'+':''}$${pnl.toFixed(3)}${eurPnl!==null?` / €${eurPnl>=0?'+':''}${eurPnl.toFixed(2)}`:''}<br><span style="font-size:0.7rem;">(${pct>=0?'+':''}${pct.toFixed(2)}%)</span></td>
+      <td style="font-size:0.72rem;"><span style="color:#fb7185;">SL ${dualPx(p.stop_loss??0)}</span><br><span style="color:#34d399;">TP ${dualPx(p.take_profit??0)}</span></td>
+      <td style="color:#7090b0;">${(p.age_hours??0).toFixed(1)}h</td>
+      <td style="color:#00b4d8;">${p.score??0}</td></tr>`;
+  }).join('');
+}
+
+function updateTrades(list,mobile){
+  const id=mobile?'m-trades-body':'trades-body';
+  const el=document.getElementById(id); if(!el) return;
+  if(!list||!list.length){
+    el.innerHTML=`<tr><td colspan="${mobile?3:5}" style="text-align:center;color:#7090b0;padding:14px;">${t('no_trades')}</td></tr>`;
+    return;
+  }
+  const rMap={TAKE_PROFIT:'<span style="color:#34d399;">✅ TP</span>',STOP_LOSS:'<span style="color:#fb7185;">❌ SL</span>',TIME_STOP:'<span style="color:#7090b0;">⏱ Time</span>',MANUAL:'<span style="color:#00b4d8;">✋</span>'};
+  el.innerHTML=list.slice(0,20).map(tr=>{
+    const pnl=tr.pnl_usdt??0, pct=tr.pnl_pct??0;
+    const pc=pnl>=0?'color:#34d399':'color:#fb7185';
+    const s=pnl>=0?'+':'';
+    const eurPnl=toEur(pnl);
+    const r=rMap[tr.exit_reason]||`<span style="color:#7090b0;">${tr.exit_reason||''}</span>`;
+    if(mobile) return `<tr>
+      <td style="font-weight:700;">${(tr.symbol||'').replace('USDT','')}</td>
+      <td style="${pc};font-weight:700;">${s}$${pnl.toFixed(3)}${eurPnl!==null?`<br><span style="font-size:0.65rem;">€${eurPnl>=0?'+':''}${eurPnl.toFixed(2)}</span>`:''}</td>
+      <td>${r}</td></tr>`;
+    return `<tr>
+      <td style="font-weight:700;">${tr.symbol||''}</td>
+      <td style="font-size:0.78rem;">${dualPx(tr.entry_price??0)}</td>
+      <td style="font-size:0.78rem;">${dualPx(tr.exit_price??0)}</td>
+      <td style="${pc};font-weight:700;">${s}$${pnl.toFixed(3)}${eurPnl!==null?` / €${eurPnl>=0?'+':''}${eurPnl.toFixed(2)}`:''} <span style="font-size:0.7rem;opacity:0.7;">(${s}${pct.toFixed(2)}%)</span></td>
+      <td>${r}</td></tr>`;
+  }).join('');
+}
+
+/* ═══════════════ THINKING PANEL ═══════════════ */
+const stepClass={volume:'t-vol',ema:'t-ema',rsi:'t-rsi',macd:'t-macd',momentum:'t-mom',decision:'t-decide'};
+const MAX_THINK_LINES=40;
+
+function appendThink(ev){
+  const logs=['think-log','m-think-log'];
+  const cls=ev.step==='decision'?(ev.detail&&ev.detail.includes('✅')?'t-signal':'t-dim'):(stepClass[ev.step]||'t-dim');
+  logs.forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    // Remove oldest lines if over limit
+    while(el.children.length>=MAX_THINK_LINES) el.removeChild(el.firstChild);
+    const div=document.createElement('div');
+    div.className=cls;
+    div.textContent=`[${ev.symbol}] ${ev.detail}`;
+    el.appendChild(div);
+    el.scrollTop=el.scrollHeight;
+  });
+  // Update score bar
+  const score=ev.total??0;
+  const pct=Math.min(score,100);
+  const bg=score>=65?'linear-gradient(90deg,#059669,#34d399)':score>=45?'linear-gradient(90deg,#b45309,#fbbf24)':'linear-gradient(90deg,#9f1239,#fb7185)';
+  ['score-fill','m-score-fill'].forEach(id=>{const e=document.getElementById(id);if(e){e.style.width=pct+'%';e.style.background=bg;}});
+  ['score-val','m-score-val'].forEach(id=>{const e=document.getElementById(id);if(e) e.textContent=score+'/100';});
+  ['think-symbol','m-think-symbol'].forEach(id=>{const e=document.getElementById(id);if(e) e.textContent='▶ '+ev.symbol;});
+}
+
+function clearThink(){
+  ['think-log','m-think-log'].forEach(id=>{const e=document.getElementById(id);if(e) e.innerHTML='';});
+}
+
+/* ═══════════════ LOADING OVERLAY ═══════════════ */
+const _loadOverlay=document.getElementById('loading-overlay');
+const _loadStatus=document.getElementById('load-status-text');
+function showLoading(msg){
+  if(_loadStatus) _loadStatus.textContent=msg||'Connecting to engine...';
+  if(_loadOverlay){_loadOverlay.classList.remove('hidden');_loadOverlay.style.display='';}
+}
+function hideLoading(){
+  if(_loadOverlay){
+    _loadOverlay.classList.add('hidden');
+    setTimeout(()=>{_loadOverlay.style.display='none';},600);
+  }
+}
+// Start with overlay visible
+showLoading('Connecting to engine...');
+
+/* ═══════════════ SOCKET.IO ═══════════════ */
+const socket=io({transports:['websocket','polling']});
+
+socket.on('disconnect',()=>{
+  // Clear stale data immediately so the loading screen covers an empty canvas,
+  // not the previous session's data which would flash on reconnect.
+  updateTrades([],false); updateTrades([],true);
+  updatePositions([],false); updatePositions([],true);
+  lastChartUpdate=0;
+  [chart,mChart].forEach(c=>{if(!c)return;c.data.labels=[];c.data.datasets[0].data=[];c.data.datasets[1].data=[];c.update('none');});
+  showLoading('Reconnecting...');
+});
+socket.on('connect',()=>{ if(_loadStatus) _loadStatus.textContent='Loading data...'; });
+
+/* ── Access level check ── */
+fetch('/api/access').then(r=>r.json()).then(d=>{
+  if(d.access==='readonly'){
+    document.body.classList.add('readonly-mode');
+    document.getElementById('readonly-banner').style.display='';
+  }
+});
+
+socket.on('init',d=>{
+  hideLoading();
+  appState={trading_enabled:d.trading_enabled,mode:d.mode||'paper',api_connected:d.api_connected??null,telegram_connected:d.telegram_connected??null};
+  updateStats(d.stats);
+  updateBadges(d.trading_enabled,d.mode);
+  updateApiStatus(d.api_connected??null);
+  updateTelegramStatus(d.telegram_connected??null);
+  updatePositions(d.positions,false); updatePositions(d.positions,true);
+  updateTrades(d.recent_trades,false); updateTrades(d.recent_trades,true);
+  updateChart(d.pnl_history);
+  updateEurRate(d.prices);
+  updateTicker(d.prices);
+  if(d.strategy){updateStrategyPanel(d.strategy);}
+  if(d.last_thinking) d.last_thinking.forEach(appendThink);
+  if(d.risk&&d.risk.halted) document.getElementById('kill-banner').style.display='';
+  // Pre-populate capital input with the current session's starting capital
+  const sc=d.stats&&d.stats.start_capital;
+  if(sc){['cap-input','m-cap-input'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=sc;});}
+});
+
+socket.on('portfolio_reset',d=>{
+  lastChartUpdate=0;
+  updateStats(d.stats);
+  updatePositions([],false);updatePositions([],true);
+  updateTrades([],false);updateTrades([],true);
+  updateChart([]);
+  if(d.capital){['cap-input','m-cap-input'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=d.capital;});}
+  showToast('↺ Portfolio reset','ocean');
+});
+
+socket.on('portfolio_update',d=>{
+  if(d.stats) updateStats(d.stats);
+  if(d.positions!==undefined){updatePositions(d.positions,false);updatePositions(d.positions,true);}
+  if(d.prices){updateEurRate(d.prices);updateTicker(d.prices);}
+  if(d.strategy) updateStrategyPanel(d.strategy);
+  const trading=d.trading_enabled??appState.trading_enabled;
+  const mode=d.mode??appState.mode;
+  const api=d.api_connected!==undefined?d.api_connected:appState.api_connected;
+  const tg=d.telegram_connected!==undefined?d.telegram_connected:appState.telegram_connected;
+  updateBadges(trading,mode);
+  updateApiStatus(api);
+  updateTelegramStatus(tg);
+  appState.trading_enabled=trading; appState.mode=mode; appState.api_connected=api; appState.telegram_connected=tg;
+  if(d.risk&&d.risk.halted) document.getElementById('kill-banner').style.display='';
+});
+
+socket.on('trade_opened',d=>{
+  showToast(`Opened ${d.symbol} @ $${(d.entry_price||0).toFixed(4)} (${d.score}/100)`,'ocean');
+  fetch('/api/trades').then(r=>r.json()).then(l=>{updateTrades(l,false);updateTrades(l,true);});
+});
+socket.on('trade_closed',d=>{
+  const ok=(d.pnl_usdt??0)>=0;
+  showToast(`${ok?'✅':'❌'} Closed ${d.symbol}: ${ok?'+':''}$${(d.pnl_usdt||0).toFixed(3)} USDT`,ok?'green':'red');
+  fetch('/api/trades').then(r=>r.json()).then(l=>{updateTrades(l,false);updateTrades(l,true);});
+  fetch('/api/pnl_history').then(r=>r.json()).then(updateChart);
+});
+
+socket.on('thinking_clear',clearThink);
+socket.on('thinking_start',()=>{
+  clearThink();
+  ['think-dot','m-dot'].forEach(id=>{const e=document.getElementById(id);if(e) e.className='dot active';});
+});
+socket.on('thinking',appendThink);
+socket.on('thinking_end',d=>{
+  ['think-dot','m-dot'].forEach(id=>{const e=document.getElementById(id);if(e) e.className='dot';});
+  if(d&&d.result){
+    ['think-log','m-think-log'].forEach(id=>{
+      const el=document.getElementById(id); if(!el) return;
+      while(el.children.length>=MAX_THINK_LINES) el.removeChild(el.firstChild);
+      const div=document.createElement('div');
+      div.className=d.result.includes('✅')?'t-signal':'t-dim';
+      div.textContent='→ '+d.result;
+      el.appendChild(div); el.scrollTop=el.scrollHeight;
+    });
+  }
+});
+socket.on('connection_status',d=>{
+  if(d.api_connected!==undefined){appState.api_connected=d.api_connected;updateApiStatus(d.api_connected);}
+  if(d.telegram_connected!==undefined){appState.telegram_connected=d.telegram_connected;updateTelegramStatus(d.telegram_connected);}
+});
+socket.on('status',d=>{
+  if(d.message) showToast(d.message,'ocean');
+  if(d.mode){appState.mode=d.mode;updateBadges(appState.trading_enabled,d.mode);}
+  if(d.trading!==undefined){appState.trading_enabled=d.trading;updateBadges(d.trading,appState.mode);}
+});
+
+/* ═══════════════ CONTROLS ═══════════════ */
+function apiStart(){fetch('/api/start',{method:'POST'}).then(()=>{appState.trading_enabled=true;updateBadges(true,appState.mode);showToast('✅ Trading started','green');});}
+function apiStop() {fetch('/api/stop', {method:'POST'}).then(()=>{appState.trading_enabled=false;updateBadges(false,appState.mode);showToast('■ Trading stopped','dim');});}
+function toggleMode(){setMode(appState.mode==='live'?'paper':'live');}
+function setMode(mode){
+  if(mode==='live'){
+    if(appState.api_connected===null){showToast('⟳ Binance API — vérification en cours…','ocean');return;}
+    if(!appState.api_connected){showToast('❌ Binance API non connectée — paper uniquement','red');return;}
+    if(!confirm(t('confirming_live'))) return;
+  }
+  fetch('/api/mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode})})
+    .then(r=>r.json()).then(d=>{
+      if(d.ok){appState.mode=mode;updateBadges(appState.trading_enabled,mode);showToast(mode==='live'?'⚡ Live mode':'📄 Paper mode','ocean');reloadFullState();}
+      else{showToast('❌ '+(d.error||'Failed'),'red');}
+    });
+}
+function setCapital(m){
+  const v=parseFloat(document.getElementById(m?'m-cap-input':'cap-input')?.value||100);
+  fetch('/api/capital',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:v})})
+    .then(r=>r.json()).then(d=>{if(d.ok) showToast(`💰 Capital set to $${v}`,'ocean');});
+}
+function apiReset(){
+  if(!confirm('Reset portfolio?')) return;
+  // Read from whichever input is visible (mobile uses m-cap-input, desktop uses cap-input)
+  const mobileInput=document.getElementById('m-cap-input');
+  const desktopInput=document.getElementById('cap-input');
+  const onMobile=window.innerWidth<=768;
+  const v=parseFloat((onMobile?mobileInput:desktopInput)?.value||100);
+  // Keep both inputs in sync
+  [desktopInput,mobileInput].forEach(el=>{if(el)el.value=v;});
+  // Optimistic clear — show zeroed state immediately before server responds
+  updateStats({capital:v,total_value:v,start_capital:v,realised_pnl:0,total_pnl:0,total_pnl_pct:0,win_rate:0,total_trades:0,open_positions:0,drawdown_pct:0});
+  updatePositions([],false);updatePositions([],true);
+  updateTrades([],false);updateTrades([],true);
+  lastChartUpdate=0;updateChart([]);
+  const kb=document.getElementById('kill-banner');if(kb)kb.style.display='none';
+  fetch('/api/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({amount:v})})
+    .then(r=>r.json()).then(d=>{if(d.ok)reloadFullState();});
+}
+function apiConsolidate(){
+  if(!confirm('Convert ALL non-USDT assets to USDT? Cannot be undone.')) return;
+  showToast('Converting assets...','ocean');
+  fetch('/api/consolidate',{method:'POST'}).then(r=>r.json()).then(d=>{
+    showToast(d.ok?`✅ USDT: $${d.usdt_balance?.toFixed(2)}`:'❌ '+(d.error||'Failed'),d.ok?'green':'red');
+  });
+}
+function updateStrategyPanel(s){
+  const desc=s.description||'';
+  const d=document.getElementById('strat-desc'), m=document.getElementById('m-strat-desc');
+  if(d) d.textContent=desc; if(m) m.textContent=desc;
+  const p=id=>document.getElementById(id);
+  if(p('p-thr')){
+    const rThr=s.regime_threshold||s.entry_threshold;
+    p('p-thr').textContent=`${rThr}/100`;
+  }
+  if(p('p-time')) p('p-time').textContent=`${s.time_stop_hours}h`;
+  if(p('p-size')) p('p-size').textContent=`${s.position_size_pct?.toFixed(0)}%`;
+  // Regime badge
+  const r=s.regime||{};
+  const trend=r.trend||'unknown';
+  const adx=r.adx??0;
+  const inSess=s.in_session;
+  const regColors={bull:'#34d399',bear:'#fb7185',ranging:'#fbbf24',unknown:'#7090b0'};
+  const regEmojis={bull:'🟢',bear:'🔴',ranging:'🟡',unknown:'⚪'};
+  const col=regColors[trend]||'#7090b0';
+  const em=regEmojis[trend]||'⚪';
+  const sizePct=s.regime_size_factor!=null?Math.round(s.regime_size_factor*100)+'%':'—';
+  const sessColor=inSess?'#34d399':'#7090b0';
+  const sessLabel=inSess?'✅ In session':'🕐 Outside session';
+  const regimeHtml=`<div style="margin-top:8px;padding:6px 8px;background:rgba(0,0,0,0.2);border-radius:6px;font-size:0.74rem;display:flex;gap:10px;flex-wrap:wrap;">
+    <span>${em} BTC: <b style="color:${col}">${trend.toUpperCase()}</b></span>
+    <span style="color:#7090b0;">ADX <b style="color:#a0bdd0">${adx.toFixed(1)}</b></span>
+    <span>Size: <b style="color:${col}">${sizePct}</b></span>
+    <span style="color:${sessColor}">${sessLabel}</span>
+  </div>`;
+  ['regime-info','m-regime-info'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=regimeHtml;});
+}
+fetch('/api/strategy').then(r=>r.json()).then(updateStrategyPanel);
+
+/* ═══════════════ MOBILE TABS ═══════════════ */
+function switchTab(name){
+  ['chart','think','pos','settings'].forEach(n=>{
+    const p=document.getElementById('m-tab-'+n), b=document.getElementById('tb-'+n);
+    if(p) p.classList.toggle('active',n===name);
+    if(b) b.classList.toggle('active',n===name);
+  });
+}
+
+/* ═══════════════ TOAST ═══════════════ */
+let toastT;
+function showToast(msg,type){
+  const el=document.getElementById('toast'); if(!el) return;
+  el.textContent=msg;
+  el.style.borderColor=type==='green'?'rgba(52,211,153,0.5)':type==='red'?'rgba(251,113,133,0.5)':'rgba(0,180,216,0.4)';
+  el.style.display='block';
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>el.style.display='none',4000);
+}
+
+/* ═══════════════ KEYS MODAL ═══════════════ */
+function openKeys(){
+  document.getElementById('keys-modal').classList.add('open');
+  document.getElementById('keys-msg').textContent='';
+  loadKeysStatus();
+}
+function closeKeys(){
+  document.getElementById('keys-modal').classList.remove('open');
+  // Clear inputs on close for security
+  ['k-binance-key','k-binance-secret','k-tg-token','k-tg-chat'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.value='';
+  });
+}
+function loadKeysStatus(){
+  fetch('/api/settings/status').then(r=>r.json()).then(d=>{
+    const bs=document.getElementById('binance-status');
+    const ts=document.getElementById('telegram-status');
+    if(bs){bs.textContent=d.binance_configured?'● configured':'● not configured';bs.className='keys-status '+(d.binance_configured?'ok':'missing');}
+    if(ts){ts.textContent=d.telegram_configured?'● configured':'● not configured';ts.className='keys-status '+(d.telegram_configured?'ok':'missing');}
+  }).catch(()=>{});
+}
+function saveKeys(){
+  const btn=document.getElementById('keys-save-btn');
+  const msg=document.getElementById('keys-msg');
+  const body={};
+  const bk=document.getElementById('k-binance-key')?.value.trim();
+  const bs=document.getElementById('k-binance-secret')?.value.trim();
+  const tt=document.getElementById('k-tg-token')?.value.trim();
+  const tc=document.getElementById('k-tg-chat')?.value.trim();
+  if(bk) body.binance_api_key=bk;
+  if(bs) body.binance_secret_key=bs;
+  if(tt) body.telegram_bot_token=tt;
+  if(tc) body.telegram_chat_id=tc;
+  if(!Object.keys(body).length){msg.textContent='Fill in at least one field.';msg.style.color='#fb7185';return;}
+  btn.disabled=true;
+  msg.textContent='Saving…';msg.style.color='#7090b0';
+  fetch('/api/settings/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(r=>r.json()).then(d=>{
+      btn.disabled=false;
+      if(d.ok){
+        msg.textContent='✅ Saved — inputs cleared for security.';msg.style.color='#34d399';
+        ['k-binance-key','k-binance-secret','k-tg-token','k-tg-chat'].forEach(id=>{const el=document.getElementById(id);if(el) el.value='';});
+        loadKeysStatus();
+        if(d.api_connected!==undefined){appState.api_connected=d.api_connected;updateApiStatus(d.api_connected);}
+        if(d.telegram_connected!==undefined){appState.telegram_connected=d.telegram_connected;updateTelegramStatus(d.telegram_connected);}
+      } else {
+        msg.textContent='❌ '+(d.error||'Failed');msg.style.color='#fb7185';
+      }
+    }).catch(e=>{btn.disabled=false;msg.textContent='❌ Request failed: '+e.message;msg.style.color='#fb7185';});
+}
+
+/* ═══════════════ VERIFY ═══════════════ */
+function openVerify(){
+  document.getElementById('verify-modal').classList.add('open');
+  runVerify();
+}
+function closeVerify(){
+  document.getElementById('verify-modal').classList.remove('open');
+}
+function runVerify(){
+  const body=document.getElementById('verify-body');
+  const btn=document.getElementById('verify-rerun');
+  const sum=document.getElementById('verify-summary');
+  body.innerHTML='<div class="v-spinner">Running checks…</div>';
+  if(sum) sum.textContent='';
+  btn.disabled=true;
+  fetch('/api/verify').then(r=>r.json()).then(results=>{
+    btn.disabled=false;
+    const ok=results.filter(r=>r.status==='ok').length;
+    const err=results.filter(r=>r.status==='error').length;
+    const skip=results.filter(r=>r.status==='skip').length;
+    if(sum) sum.textContent=`${ok} passed · ${err} failed · ${skip} skipped`;
+    body.innerHTML=results.map(r=>{
+      const icon=r.status==='ok'?'✅':r.status==='error'?'❌':'⏭';
+      const ms=r.ms>0?`<span class="v-ms">${r.ms}ms</span>`:'';
+      return `<div class="v-row"><span class="v-icon">${icon}</span><span class="v-name">${r.name}</span><span class="v-detail">${r.detail}</span>${ms}</div>`;
+    }).join('');
+  }).catch(e=>{
+    btn.disabled=false;
+    body.innerHTML=`<div class="v-spinner" style="color:#f87171;">Request failed: ${e.message}</div>`;
+  });
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const m=document.getElementById('verify-modal');
+  if(m) m.addEventListener('click',e=>{if(e.target===m) closeVerify();});
+  const km=document.getElementById('keys-modal');
+  if(km) km.addEventListener('click',e=>{if(e.target===km) closeKeys();});
+
+  // Parallax background
+  const bgEl = document.getElementById('bg-parallax');
+  if(bgEl){
+    const onScroll = () => {
+      const shift = -window.scrollY * 0.35;
+      bgEl.style.transform = `translateY(${shift}px)`;
+    };
+    window.addEventListener('scroll', onScroll, {passive:true});
+    onScroll();
+  }
+});
+</script>
+
+<!-- KEYS MODAL -->
+<div id="keys-modal">
+  <div class="keys-box">
+    <div class="keys-header">
+      <span style="font-weight:700;color:#00b4d8;font-size:0.95rem;">🔑 API Configuration</span>
+      <button onclick="closeKeys()" class="btn btn-ghost btn-sm">✕</button>
+    </div>
+    <div class="keys-body">
+      <div class="keys-hint">
+        Values are write-only and saved encrypted to <code>.env</code>. They are never sent back to the browser.
+      </div>
+
+      <!-- Binance -->
+      <div style="border:1px solid rgba(0,180,216,0.15);border-radius:10px;padding:12px;">
+        <div style="font-weight:700;color:#00b4d8;font-size:0.82rem;margin-bottom:8px;">
+          Binance API
+          <span id="binance-status" class="keys-status missing">● not configured</span>
+        </div>
+        <div class="keys-group">
+          <div class="keys-label">API Key</div>
+          <input type="password" id="k-binance-key" placeholder="Paste your Binance API key" autocomplete="off">
+        </div>
+        <div class="keys-group" style="margin-top:8px;">
+          <div class="keys-label">Secret Key</div>
+          <input type="password" id="k-binance-secret" placeholder="Paste your Binance secret key" autocomplete="off">
+        </div>
+        <div class="keys-hint" style="margin-top:8px;">
+          Binance → Account → API Management → Create API<br>
+          Enable: Read Info + Spot & Margin Trading · Disable: Withdrawals
+        </div>
+      </div>
+
+      <!-- Telegram -->
+      <div style="border:1px solid rgba(0,180,216,0.15);border-radius:10px;padding:12px;">
+        <div style="font-weight:700;color:#00b4d8;font-size:0.82rem;margin-bottom:8px;">
+          Telegram Notifications
+          <span id="telegram-status" class="keys-status missing">● not configured</span>
+        </div>
+        <div class="keys-group">
+          <div class="keys-label">Bot Token</div>
+          <input type="password" id="k-tg-token" placeholder="123456789:AABB..." autocomplete="off">
+          <div class="keys-hint">Message <b>@BotFather</b> → /newbot → copy the token</div>
+        </div>
+        <div class="keys-group" style="margin-top:8px;">
+          <div class="keys-label">Your Chat ID</div>
+          <input type="text" id="k-tg-chat" placeholder="e.g. 123456789" autocomplete="off">
+          <div class="keys-hint">Message <b>@userinfobot</b> on Telegram → copy the id number</div>
+        </div>
+      </div>
+    </div>
+    <div class="keys-footer">
+      <span id="keys-msg" style="flex:1;font-size:0.75rem;color:#7090b0;"></span>
+      <button onclick="saveKeys()" class="btn btn-ocean btn-sm" id="keys-save-btn">💾 Save</button>
+      <button onclick="closeKeys()" class="btn btn-ghost btn-sm">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- VERIFY MODAL -->
+<div id="verify-modal">
+  <div class="verify-box">
+    <div class="verify-header">
+      <span style="font-weight:700;color:#00b4d8;font-size:0.95rem;">⚙ System Diagnostics</span>
+      <button onclick="closeVerify()" class="btn btn-ghost btn-sm">✕</button>
+    </div>
+    <div class="verify-body" id="verify-body">
+      <div class="v-spinner">Ready</div>
+    </div>
+    <div class="verify-footer">
+      <span class="v-summary" id="verify-summary"></span>
+      <button onclick="runVerify()" class="btn btn-ocean btn-sm" id="verify-rerun">↺ Run again</button>
+      <button onclick="closeVerify()" class="btn btn-ghost btn-sm">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div style="text-align:center;padding:18px 0 32px;color:rgba(112,144,176,0.5);font-size:0.7rem;letter-spacing:0.8px;position:relative;z-index:1;">
+  GARYPTO &nbsp;·&nbsp; {{ version }} &nbsp;·&nbsp; Paper trading only
+</div>
+
+</body>
+</html>

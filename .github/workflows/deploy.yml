@@ -1,0 +1,44 @@
+name: Deploy to server
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to server
+        env:
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          echo "$SSH_KEY" | base64 -d > /tmp/deploy_key
+          chmod 600 /tmp/deploy_key
+          ssh -o StrictHostKeyChecking=no -i /tmp/deploy_key root@$SERVER_HOST << 'ENDSSH'
+            set -e
+            cd ~/Garypto
+            git remote set-url origin git@github.com:louan-ourvouai/Garypto.git
+            # Untrack files our safety commit removed from git (idempotent, || true)
+            git rm --cached .env 2>/dev/null || true
+            git rm --cached data/adv_risk_state.json data/grid_state.json data/ip_config.json \
+              data/portfolio_state.json data/trade_history.json data/trading_bot.db \
+              ip_whitelist.txt logs/trading_bot.log 2>/dev/null || true
+            # Delete the now-untracked runtime files so git pull can apply the
+            # "file removed from repo" commit cleanly.  .env is intentionally
+            # excluded — it holds production secrets and must survive the deploy.
+            rm -f ip_whitelist.txt data/adv_risk_state.json data/grid_state.json \
+              data/ip_config.json data/portfolio_state.json data/trade_history.json \
+              data/trading_bot.db logs/trading_bot.log
+            git pull origin main
+            git rev-parse --short HEAD > data/commit.txt
+            source venv/bin/activate
+            pip install -r requirements.txt -q
+            pkill -f "python main.py" || true
+            screen -S garypto -X quit || true
+            sleep 2
+            screen -dmS garypto bash -c "cd ~/Garypto && source venv/bin/activate && python main.py"
+            echo "✅ Deployed successfully"
+          ENDSSH

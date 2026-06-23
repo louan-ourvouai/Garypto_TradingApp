@@ -1,0 +1,24 @@
+.vs/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+.claude/settings.local.json
+
+# Runtime data — created by the bot, never committed
+data/*.json
+data/*.db
+data/*.pid
+data/*.log
+logs/
+
+# IP access-control list (runtime, not config)
+ip_whitelist.txt
+
+# Stray local test / run logs — never commit
+test_error.txt
+test_output.txt
+*.log
